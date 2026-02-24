@@ -1,0 +1,86 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id           String                 @id @default(cuid())
+  name         String
+  role         String                 // "HUSBAND", "WIFE"
+  pinCode      String?
+  jars         Jar[]                  @relation("OwnedJars")
+  transactions Transaction[]
+  recurring    RecurringTransaction[]
+}
+
+model Jar {
+  id               String                 @id @default(cuid())
+  name             String
+  type             String                 // "SHARED", "PRIVATE"
+  ownerId          String?
+  owner            User?                  @relation("OwnedJars", fields: [ownerId], references: [id])
+  transactionsFrom Transaction[]          @relation("FromJar")
+  transactionsTo   Transaction[]          @relation("ToJar")
+  budgets          JarBudget[]
+  recurringFrom    RecurringTransaction[] @relation("RecurringFrom")
+  recurringTo      RecurringTransaction[] @relation("RecurringTo")
+}
+
+model Category {
+  id           String        @id @default(cuid())
+  name         String
+  icon         String?
+  type         String        // "INCOME", "EXPENSE", "TRANSFER"
+  transactions Transaction[]
+}
+
+model Transaction {
+  id          String        @id @default(cuid())
+  amount      Int
+  month       String        // "YYYY-MM" format
+  date        DateTime      @default(now())
+  type        String        // "INCOME", "ALLOCATION", "EXPENSE"
+  categoryId  String?
+  category    Category?     @relation(fields: [categoryId], references: [id])
+  fromJarId   String?
+  fromJar     Jar?          @relation("FromJar", fields: [fromJarId], references: [id])
+  toJarId     String?       // Used primarily for allocation
+  toJar       Jar?          @relation("ToJar", fields: [toJarId], references: [id])
+  note        String?
+  createdById String
+  createdBy   User          @relation(fields: [createdById], references: [id])
+}
+
+model JarBudget {
+  id     String @id @default(cuid())
+  jarId  String
+  jar    Jar    @relation(fields: [jarId], references: [id], onDelete: Cascade)
+  month  String // "YYYY-MM"
+  amount Int
+
+  @@unique([jarId, month])
+}
+
+model RecurringTransaction {
+  id          String  @id @default(cuid())
+  name        String
+  amount      Int
+  type        String  // "INCOME", "EXPENSE", "ALLOCATION"
+  fromJarId   String?
+  fromJar     Jar?    @relation("RecurringFrom", fields: [fromJarId], references: [id])
+  toJarId     String?
+  toJar       Jar?    @relation("RecurringTo", fields: [toJarId], references: [id])
+  categoryId  String?
+  dayOfMonth  Int     @default(1)
+  isActive    Boolean @default(true)
+  createdById String
+  createdBy   User    @relation(fields: [createdById], references: [id])
+}
